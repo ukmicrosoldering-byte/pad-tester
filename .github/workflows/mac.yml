@@ -1,0 +1,18 @@
+# Optional: builds "Pad Tester.dmg" on GitHub's free macOS machines when this code is pushed to a GitHub repository.
+# Runs when started by hand (Actions tab > macOS build > Run workflow) or when a v* tag is pushed.
+# Download it from the run's "Artifacts" section.
+name: macOS build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mac/build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PadTester-mac
+          path: target/mac/Pad Tester.dmg

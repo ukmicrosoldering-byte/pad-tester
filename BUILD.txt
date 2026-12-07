@@ -1,0 +1,44 @@
+Pad Tester - source code (for auditing and building)
+=====================================================
+
+This folder is the complete source of PadTester.exe. It is written in Rust.
+No part of Sony's PS5 software is included: the controller protocol comes from public, open-source
+documentation (Linux hid-playstation driver, DS4Windows, dualshock-tools). Xbox controllers are read through
+Microsoft's public Windows APIs (XInput and Windows.Gaming.Input), see src/xbox.rs. The Switch Pro Controller
+is read over HID from the public community notes (dekuNukem Nintendo_Switch_Reverse_Engineering, Linux
+hid-nintendo), see src/switchpro.rs. Its 3D model is the user's own model, cut into parts by
+assets/rig_switch_pro_blender.py (part masks from assets/switch_pro_masks.py) and finished by
+assets/switch_pro_material.py. Its texture is rebuilt by switch_pro_unwrap_blender.py (fresh UVs),
+switch_pro_bake_ao_blender.py, switch_pro_export_tris_blender.py, switch_pro_raster_uv.py and switch_pro_texture.py
+(baked shading plus redrawn logo and button legends); cut edges are smoothed by switch_pro_edges_blender.py.
+The sticks are Ging's thumbstick STL (assets/models/switch_pro_thumbstick.stl), fitted by switch_pro_sticks_blender.py
+(run after the rig, before switch_pro_material.py): round collar and closed dark well around each opening.
+After switch_pro_material.py, switch_pro_buttons_blender.py rebuilds A/B/X/Y, D-pad, minus/plus, Home and Capture as
+clean solids with centred legends (own legend atlas) plus collars and wells, then switch_pro_shoulders_blender.py
+smooths the shell and parts around ZL/ZR/L/R, and switch_pro_dpad_split_blender.py splits the D-pad into
+centre + four arms so only the pressed arm lights.
+
+Layout
+  src/          the program (main.rs app, ui.rs screens, dualsense.rs controller I/O, calib.rs stick calibration,
+                audio.rs speaker/mic tests, model.rs 3D view, tests.rs checklist, xbox.rs Xbox controllers on Windows,
+                switchpro.rs Nintendo Switch Pro Controller)
+  assets/       3D models, controller pictures, logo, fonts (embedded into the exe at build time)
+  mac/          Mac app/installer build (see mac/README-mac.txt)
+  Cargo.toml    dependencies; Cargo.lock pins their exact versions
+
+Build the Windows exe
+  On Windows: install Rust from https://rustup.rs, then in this folder run
+      cargo build --release
+  The exe is target\release\PadTester.exe.
+  The shipped exe was cross-built on Linux with:
+      cargo zigbuild --release --target x86_64-pc-windows-gnu
+  SHA256 of the shipped exe is in the .sha256 file next to it.
+
+Build for Mac
+  bash mac/build-mac.sh   (on a Mac)  ->  target/mac/Pad Tester.dmg
+
+Reports: "Save report" opens a Save As dialog (rfd crate, Windows/macOS) with PDF as the default; HTML, text
+and JSON are offered too. The PDF is written by a small built-in writer (src/ui.rs, struct Pdf).
+
+Xbox D-pads (v23): assets/xbox_dpad_split_blender.py splits each Xbox model's "dpad" into dpad_up/down/left/right so only
+the pressed side lights. Run on the rigged glb: One = "cross", Series = "cross:0.33", Elite = "dish".
