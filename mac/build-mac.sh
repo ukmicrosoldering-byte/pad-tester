@@ -33,5 +33,7 @@ cp mac/Info.plist "$APP/Contents/Info.plist"
 codesign --force --deep --sign - "$APP"
 # disk image with a drag-to-Applications layout
 STAGE="$OUT/dmg"; mkdir -p "$STAGE"; cp -R "$APP" "$STAGE/"; ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Pad Tester" -srcfolder "$STAGE" -ov -format UDZO "$OUT/Pad Tester.dmg"
+# explicit size: hdiutil's own estimate can come out too small for a large universal binary ("No space left on device")
+SIZE_MB=$(( $(du -sm "$STAGE" | cut -f1) * 2 + 100 ))
+hdiutil create -volname "Pad Tester" -srcfolder "$STAGE" -size "${SIZE_MB}m" -ov -format UDZO "$OUT/Pad Tester.dmg"
 echo "Done: $OUT/Pad Tester.dmg"
