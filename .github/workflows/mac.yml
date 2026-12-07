@@ -1,11 +1,13 @@
-# Optional: builds "Pad Tester.dmg" on GitHub's free macOS machines when this code is pushed to a GitHub repository.
+# Builds "Pad Tester.dmg" on GitHub's macOS machines.
 # Runs when started by hand (Actions tab > macOS build > Run workflow) or when a v* tag is pushed.
-# Download it from the run's "Artifacts" section.
+# Download it from the run's "Artifacts" section, or from the "builds" branch (out/Pad Tester.dmg).
 name: macOS build
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+permissions:
+  contents: write
 jobs:
   mac:
     runs-on: macos-15-intel
@@ -16,3 +18,15 @@ jobs:
         with:
           name: PadTester-mac
           path: target/mac/Pad Tester.dmg
+      - name: Keep the latest .dmg on the "builds" branch
+        run: |
+          mkdir -p /tmp/out && cp "target/mac/Pad Tester.dmg" /tmp/out/
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan builds
+          git rm -rq --cached .
+          git clean -fdxq -e target
+          mkdir -p out && cp "/tmp/out/Pad Tester.dmg" out/
+          git add -f "out/Pad Tester.dmg"
+          git commit -qm "Mac build of ${GITHUB_SHA}"
+          git push -f origin builds
