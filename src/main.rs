@@ -14,6 +14,7 @@ mod orientation;
 mod tests;
 mod ui;
 mod xbox;
+mod shortcut;
 mod switchpro;
 mod contact;
 
@@ -251,6 +252,8 @@ pub struct App {
     pub mic_seen: [f32; 4],
     pub invert: [bool; 3],
     pub demo: bool,
+    /// one-time Desktop / Start menu shortcut question (Windows)
+    pub shortcut_ask: bool,
     pub start: Instant,
     pub screenshot: Option<(String, u32)>,
     pub report_msg: String,
@@ -314,7 +317,7 @@ impl App {
             rumble: [0; 2], impulse: [0; 2], pattern: RumblePattern::None, pattern_t0: Instant::now(),
             lightbar: [0, 60, 255], rainbow: false, player_mask: 0b00100, led_bright: 0, mute_mode: 0, home_light: 0, led_sequence: false,
             audio: audio::Audio::new(), audio_msg: String::new(), mic_source: 1, route: 3, volumes: [0x7c, 0x64, 0x40],
-            mic_seen: [0.0; 4], invert: [false; 3], demo, start: Instant::now(), screenshot, report_msg: String::new(),
+            mic_seen: [0.0; 4], invert: [false; 3], demo, shortcut_ask: (!demo && screenshot.is_none() && shortcut::startup() == shortcut::State::Ask) || std::env::var("PADTESTER_SHORTCUT").is_ok(), start: Instant::now(), screenshot, report_msg: String::new(),
             last_out: OutState::default(),
             theme_pref: 0, applied_dark: None, wizard: None, stick_view: 1, cal: CalState::default(), last_tab: if std::env::var("PADTESTER_AUTOCAM").is_ok() { Tab::Overview } else { tab },
             wiz_btns: vec![], stress: None, kind: dualsense::PadKind::DualSense, coming_soon: None, contact: contact::ContactForm::new(), contact_back: Screen::Select, pad_tex: vec![], logo_tex: vec![],
@@ -948,6 +951,7 @@ impl eframe::App for App {
         self.update_tests();
         self.drive_outputs();
         ui::draw(self, ui);
+        if self.shortcut_ask { ui::shortcut_prompt(self, &ctx); }
         if self.cal.unsaved && self.tab != Tab::Calibrate { ui::cal_autosave(self); }
         ctx.request_repaint_after(Duration::from_millis(8));
 

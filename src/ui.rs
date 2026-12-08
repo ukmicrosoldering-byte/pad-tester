@@ -3385,3 +3385,25 @@ mod report_tests {
         if let Ok(p) = std::env::var("PADTESTER_PDF_OUT") { std::fs::write(p, &b).unwrap(); }
     }
 }
+
+/// One-time question (Windows, first launch): add Pad Tester to the Desktop and Start menu?
+pub fn shortcut_prompt(app: &mut App, ctx: &egui::Context) {
+    let p = pal();
+    let r = egui::Modal::new(egui::Id::new("shortcut_prompt")).show(ctx, |ui| {
+        ui.set_width(400.0);
+        ui.label(RichText::new("Add Pad Tester to your Desktop?").font(bold(20.0)).color(p.text));
+        ui.add_space(6.0);
+        ui.add(egui::Label::new(RichText::new("Puts a Pad Tester shortcut on your Desktop and in the Start menu, pointing at this copy of the app. If you move it or run a newer version later, the shortcuts follow it.").color(p.text2)).wrap());
+        ui.add_space(4.0);
+        ui.add(egui::Label::new(RichText::new("Windows doesn't let apps pin themselves to the taskbar. To pin it, right-click Pad Tester's taskbar icon while it's open and choose Pin to taskbar.").size(12.0).color(p.text2)).wrap());
+        ui.add_space(10.0);
+        let mut choice = None;
+        ui.horizontal(|ui| {
+            if pill(ui, "Add shortcuts", Kind::Prominent, p.accent).clicked() { choice = Some(true); }
+            if pill(ui, "No thanks", Kind::Plain, p.text).clicked() { choice = Some(false); }
+        });
+        choice
+    });
+    if let Some(yes) = r.inner { crate::shortcut::answer(yes); app.shortcut_ask = false; }
+    else if r.should_close() { crate::shortcut::answer(false); app.shortcut_ask = false; }
+}
