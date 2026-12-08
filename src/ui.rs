@@ -2783,22 +2783,8 @@ pub fn save_png(path: &str, img: &egui::ColorImage) -> std::io::Result<()> {
 }
 
 pub fn app_icon() -> egui::IconData {
-    let n = 64usize;
-    let mut rgba = vec![0u8; n * n * 4];
-    for y in 0..n { for x in 0..n {
-        let (fx, fy) = (x as f32 - 31.5, y as f32 - 31.5);
-        // rounded-square app icon with a ring
-        let q = (fx.abs() - 18.0).max(0.0).hypot((fy.abs() - 18.0).max(0.0));
-        let i = (y * n + x) * 4;
-        if q < 12.0 {
-            let d = (fx * fx + fy * fy).sqrt();
-            let ring = (d - 15.0).abs() < 4.0;
-            let t = (y as f32 / 64.0) * 40.0;
-            let c = if ring { [255, 255, 255] } else { [(10.0 + t * 0.2) as u8, (110.0 + t) as u8, 255] };
-            rgba[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], 255]);
-        }
-    } }
-    egui::IconData { rgba, width: n as u32, height: n as u32 }
+    // the HTT mark on the blue rounded square (same art as the exe's embedded icon, assets/icon/)
+    egui::IconData { rgba: include_bytes!("../assets/icon/icon128.rgba").to_vec(), width: 128, height: 128 }
 }
 
 
@@ -3390,8 +3376,22 @@ mod report_tests {
 pub fn shortcut_prompt(app: &mut App, ctx: &egui::Context) {
     let p = pal();
     let r = egui::Modal::new(egui::Id::new("shortcut_prompt")).show(ctx, |ui| {
-        ui.set_width(400.0);
-        ui.label(RichText::new("Add Pad Tester to your Desktop?").font(bold(20.0)).color(p.text));
+        ui.set_width(420.0);
+        let tex = ui.ctx().data_mut(|d| d.get_temp::<egui::TextureHandle>(egui::Id::new("app_icon_tex"))).unwrap_or_else(|| {
+            let ic = app_icon();
+            let t = ui.ctx().load_texture("app_icon", egui::ColorImage::from_rgba_unmultiplied([ic.width as usize, ic.height as usize], &ic.rgba), egui::TextureOptions::LINEAR);
+            ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("app_icon_tex"), t.clone()));
+            t
+        });
+        ui.horizontal(|ui| {
+            ui.add(egui::Image::new(&tex).fit_to_exact_size(Vec2::splat(56.0)));
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.add_space(6.0);
+                ui.label(RichText::new("Welcome to Pad Tester").font(bold(20.0)).color(p.text));
+                ui.label(RichText::new("Add it to your Desktop?").color(p.text2));
+            });
+        });
         ui.add_space(6.0);
         ui.add(egui::Label::new(RichText::new("Puts a Pad Tester shortcut on your Desktop and in the Start menu, pointing at this copy of the app. If you move it or run a newer version later, the shortcuts follow it.").color(p.text2)).wrap());
         ui.add_space(4.0);

@@ -40,5 +40,8 @@ Build for Mac
 Reports: "Save report" opens a Save As dialog (rfd crate, Windows/macOS) with PDF as the default; HTML, text
 and JSON are offered too. The PDF is written by a small built-in writer (src/ui.rs, struct Pdf).
 
+Windows icon (v29): assets/icon/PadTester.ico (HTT mark on the blue rounded square) is compiled to PadTester.res
+with `zig rc PadTester.rc PadTester.res` and linked by build.rs; icon128.rgba is the window icon.
+
 Xbox D-pads (v23): assets/xbox_dpad_split_blender.py splits each Xbox model's "dpad" into dpad_up/down/left/right so only
 the pressed side lights. Run on the rigged glb: One = "cross", Series = "cross:0.33", Elite = "dish".

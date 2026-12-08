@@ -942,6 +942,15 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         HEARTBEAT.store(epoch_ms(), Ordering::Relaxed);
         MINIMIZED.store(ctx.input(|i| i.viewport().minimized.unwrap_or(false)), Ordering::Relaxed);
+        if self.shortcut_ask {
+            // first launch on Windows: only the shortcut question until it's answered, then the app starts
+            egui::CentralPanel::no_frame().show(ui, |ui| { let r = ui.max_rect(); ui.painter().rect_filled(r, 0.0, ui::pal().bg); });
+            ui::shortcut_prompt(self, &ctx);
+            if !self.shortcut_ask { self.last_scan = Instant::now() - Duration::from_secs(5); }
+            ctx.request_repaint_after(Duration::from_millis(16));
+            self.screenshot_tick(&ctx);
+            return;
+        }
         self.stress_frame(&ctx);
         self.audio.sync();
         self.poll_connection();
@@ -951,10 +960,21 @@ impl eframe::App for App {
         self.update_tests();
         self.drive_outputs();
         ui::draw(self, ui);
-        if self.shortcut_ask { ui::shortcut_prompt(self, &ctx); }
         if self.cal.unsaved && self.tab != Tab::Calibrate { ui::cal_autosave(self); }
         ctx.request_repaint_after(Duration::from_millis(8));
 
+        self.screenshot_tick(&ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        ui::cal_autosave(self);
+        if let Some(mut c) = self.ctrl.take() { c.close(); }
+        self.audio.stop_all();
+    }
+}
+
+impl App {
+    fn screenshot_tick(&mut self, ctx: &egui::Context) {
         // automated screenshots (used for the build check)
         if let Some((path, frames)) = self.screenshot.clone() {
             let frames = frames + 1;
@@ -970,12 +990,6 @@ impl eframe::App for App {
             }
             if frames > 400 { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
         }
-    }
-
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        ui::cal_autosave(self);
-        if let Some(mut c) = self.ctrl.take() { c.close(); }
-        self.audio.stop_all();
     }
 }
 
