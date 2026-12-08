@@ -3391,18 +3391,30 @@ pub fn shortcut_prompt(app: &mut App, ctx: &egui::Context) {
             ui.vertical(|ui| {
                 ui.add_space(6.0);
                 ui.label(RichText::new("Welcome to Pad Tester").font(bold(20.0)).color(p.text));
-                ui.label(RichText::new("Add it to your Desktop?").color(p.text2));
+                ui.label(RichText::new("Set up shortcuts (one time)").color(p.text2));
             });
         });
         ui.add_space(6.0);
-        ui.add(egui::Label::new(RichText::new("Puts a Pad Tester shortcut on your Desktop and in the Start menu, pointing at this copy of the app. If you move it or run a newer version later, the shortcuts follow it.").color(p.text2)).wrap());
-        ui.add_space(4.0);
-        ui.add(egui::Label::new(RichText::new("Windows doesn't let apps pin themselves to the taskbar. To pin it, right-click Pad Tester's taskbar icon while it's open and choose Pin to taskbar.").size(12.0).color(p.text2)).wrap());
+        let step = |ui: &mut egui::Ui, n: &str, head: &str, body: &str| {
+            ui.horizontal_top(|ui| {
+                ui.label(RichText::new(n).font(bold(15.0)).color(p.accent));
+                ui.vertical(|ui| {
+                    ui.add(egui::Label::new(RichText::new(head).font(bold(14.0)).color(p.text)).wrap());
+                    if !body.is_empty() { ui.add(egui::Label::new(RichText::new(body).size(12.5).color(p.text2)).wrap()); }
+                });
+            });
+            ui.add_space(6.0);
+        };
+        step(ui, "1", "Move the .exe out of Downloads into its own folder.", "The shortcuts open the app from where the file is, so they break if it's moved later.");
+        step(ui, "2", "Close Pad Tester and run the .exe again from that folder.", "");
+        step(ui, "3", "Add shortcuts.", "Puts Pad Tester on your Desktop and in the Start menu, with the HTT icon.");
+        ui.add(egui::Label::new(RichText::new("Or skip, and just run the .exe each time.").size(12.5).color(p.text2)).wrap());
         ui.add_space(10.0);
         let mut choice = None;
         ui.horizontal(|ui| {
             if pill(ui, "Add shortcuts", Kind::Prominent, p.accent).clicked() { choice = Some(true); }
-            if pill(ui, "No thanks", Kind::Plain, p.text).clicked() { choice = Some(false); }
+            if pill(ui, "Skip", Kind::Plain, p.text).clicked() { choice = Some(false); }
+            if pill(ui, "Close", Kind::Plain, p.text).clicked() { ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close); }
         });
         choice
     });
