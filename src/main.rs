@@ -944,8 +944,8 @@ impl eframe::App for App {
         MINIMIZED.store(ctx.input(|i| i.viewport().minimized.unwrap_or(false)), Ordering::Relaxed);
         if self.shortcut_ask {
             // first launch on Windows: only the shortcut question until it's answered, then the app starts
-            egui::CentralPanel::no_frame().show(ui, |ui| { let r = ui.max_rect(); ui.painter().rect_filled(r, 0.0, ui::pal().bg); });
             ui::shortcut_prompt(self, &ctx);
+            egui::CentralPanel::no_frame().show(ui, |ui| { let r = ui.max_rect(); ui.painter().rect_filled(r, 0.0, ui::pal().bg); });
             if !self.shortcut_ask { self.last_scan = Instant::now() - Duration::from_secs(5); }
             ctx.request_repaint_after(Duration::from_millis(16));
             self.screenshot_tick(&ctx);
@@ -1000,6 +1000,8 @@ fn native_options(msaa: u16) -> eframe::NativeOptions {
             .with_inner_size(std::env::var("PADTESTER_WINSIZE").ok().and_then(|v| { let (a, b) = v.split_once('x')?; Some([a.parse::<f32>().ok()?, b.parse::<f32>().ok()?]) }).unwrap_or([1480.0, 900.0]))
             .with_min_inner_size([1000.0, 640.0])
             .with_icon(ui::app_icon())
+            // opens maximised (full screen with the title bar and taskbar kept) unless a size was asked for
+            .with_maximized(std::env::var("PADTESTER_WINSIZE").is_err() && std::env::var("PADTESTER_SCREENSHOT").is_err())
             // winit's drag-and-drop puts the UI thread into single-threaded COM, which breaks WASAPI (cpal) audio on that thread
             .with_drag_and_drop(false),
         renderer: eframe::Renderer::Glow,

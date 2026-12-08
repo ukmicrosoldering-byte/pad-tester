@@ -3374,8 +3374,10 @@ mod report_tests {
 
 /// One-time question (Windows, first launch): add Pad Tester to the Desktop and Start menu?
 pub fn shortcut_prompt(app: &mut App, ctx: &egui::Context) {
-    let p = pal();
-    let r = egui::Modal::new(egui::Id::new("shortcut_prompt")).show(ctx, |ui| {
+    // the app's light/dark theme isn't set up yet on this first screen: apply it, and draw the card in its colours
+    let p = resolve_theme(app, ctx);
+    let frame = egui::Frame::new().fill(p.card).stroke(egui::Stroke::new(1.0, p.stroke)).corner_radius(16).inner_margin(22);
+    let r = egui::Modal::new(egui::Id::new("shortcut_prompt")).frame(frame).show(ctx, |ui| {
         ui.set_width(420.0);
         let tex = ui.ctx().data_mut(|d| d.get_temp::<egui::TextureHandle>(egui::Id::new("app_icon_tex"))).unwrap_or_else(|| {
             let ic = app_icon();
