@@ -299,11 +299,23 @@ fn verdict(app: &mut App, ui: &mut egui::Ui, id: TestId) {
         ui.label(RichText::new(short_name(app.kind, id)).font(semibold(13.5)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let st = app.tests.get(id);
-            if choice(ui, "Skip", p.text2, st == Status::Skipped).clicked() { app.tests.set(id, if st == Status::Skipped { Status::Pending } else { Status::Skipped }); }
-            if choice(ui, "Fail", p.bad, st == Status::Fail).clicked() { app.tests.set(id, if st == Status::Fail { Status::Pending } else { Status::Fail }); }
-            if choice(ui, "Pass", p.ok, st == Status::Pass).clicked() { app.tests.set(id, if st == Status::Pass { Status::Pending } else { Status::Pass }); }
+            let mut set = None;
+            if choice(ui, "Skip", p.text2, st == Status::Skipped).clicked() { set = Some(if st == Status::Skipped { Status::Pending } else { Status::Skipped }); }
+            if choice(ui, "Fail", p.bad, st == Status::Fail).clicked() { set = Some(if st == Status::Fail { Status::Pending } else { Status::Fail }); }
+            if choice(ui, "Pass", p.ok, st == Status::Pass).clicked() { set = Some(if st == Status::Pass { Status::Pending } else { Status::Pass }); }
+            if let Some(ns) = set {
+                app.tests.set(id, ns);
+                // guided run: answering the step's own test on the page counts the same as the card's buttons
+                if ns != Status::Pending && wizard_current(app) == Some(id) { advance(app); }
+            }
         });
     });
+}
+
+/// The test the guided run is waiting on, if one is running.
+fn wizard_current(app: &App) -> Option<TestId> {
+    let w = app.wizard.as_ref().filter(|w| !w.finished)?;
+    app.tests.ids().get(w.step).copied()
 }
 
 /// Pass / Fail / Skip choice: tinted when free, solid with a check mark and an inset shadow once chosen,
@@ -765,12 +777,23 @@ fn sidebar(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(app.kind.console()).font(semibold(11.5)).color(p.accent));
         });
     });
-    let (cr, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 18.0), egui::Sense::hover());
-    let cresp = ui.interact(Rect::from_min_size(cr.min, Vec2::new(130.0, cr.height())), egui::Id::new("change_ctrl"), egui::Sense::click());
-    ui.painter().text(cr.left_center(), Align2::LEFT_CENTER, "‹ Change controller", FontId::proportional(12.5), if cresp.hovered() { p.accent } else { p.text2 });
-    if cresp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
-    if cresp.clicked() { app.go_select(); }
-    contact_link(app, ui, Rect::from_min_max(Pos2::new(cr.right() - 70.0, cr.top()), cr.max), "Contact ›", Align2::RIGHT_CENTER);
+    ui.add_space(4.0);
+    // big sidebar buttons, stacked: Change controller, Contact, then Reset underneath
+    let w = ui.available_width();
+    let mut slot = |ui: &mut egui::Ui| { let (r, _) = ui.allocate_exact_size(Vec2::new(w, 32.0), egui::Sense::hover()); ui.add_space(2.0); r };
+    let r1 = slot(ui);
+    if side_button(ui, r1, "‹  Change controller", "change_ctrl", p.accent) { app.go_select(); }
+    let r2 = slot(ui);
+    if side_button(ui, r2, "Contact  ›", "contact_btn", p.accent) { app.contact_back = app.screen; app.screen = crate::Screen::Contact; }
+    let rr = slot(ui);
+    if side_button(ui, rr, "↺  Reset all tests", "reset_all_btn", p.bad) {
+        app.reset_tests();
+        app.wizard = None;
+        app.pattern = RumblePattern::None; app.rumble = [0, 0]; app.impulse = [0, 0];
+        app.audio.stop_all();
+        app.audio_msg.clear();
+    }
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
         let col = if app.connected() { p.ok } else { p.warn };
         let (r, _) = ui.allocate_exact_size(Vec2::splat(10.0), egui::Sense::hover());
@@ -983,6 +1006,9 @@ fn advance(app: &mut App) {
     let n = app.tests.ids().len();
     if let Some(w) = app.wizard.as_mut() {
         w.step += 1;
+        // skip tests already answered on a page (e.g. the right stick marked while on the left stick's step)
+        let ids = app.tests.ids();
+        while w.step < n && app.tests.get(ids[w.step]) != Status::Pending { w.step += 1; }
         w.auto_passed_at = None;
         if w.step >= n { w.finished = true; app.tab = Tab::Report; }
         // stop anything the last step left running
@@ -1360,11 +1386,47 @@ fn tab_sticks(app: &mut App, ui: &mut egui::Ui) {
                 }
                 None => { kv(ui, "Drift", "let go of the stick for a second"); }
             }
+            ui.add_space(6.0);
+            // timed drift measurement: pick a length, keep hands off, get the full breakdown
+            if let Some(t0) = app.sticks[i].measuring_since {
+                let total = app.sticks[i].measure_secs;
+                let left = (total - t0.elapsed().as_secs_f32()).max(0.0);
+                bar(ui, 1.0 - left / total, p.accent, format!("Measuring drift… hands off · {left:.0} s left"));
+            } else {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Drift test length").color(p.text2));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let opts = [5.0f32, 10.0, 15.0, 30.0];
+                        let mut sel = opts.iter().position(|&o| o == app.sticks[i].measure_secs).unwrap_or(0);
+                        if segmented(ui, &mut sel, &["5 s", "10 s", "15 s", "30 s"], 220.0) { app.sticks[i].measure_secs = opts[sel]; }
+                    });
+                });
+            }
+            if let Some(d) = st.drift.clone() {
+                ui.add_space(4.0);
+                ui.label(RichText::new(format!("Last drift test · {:.0} s · {} readings", d.secs, d.samples)).font(semibold(12.5)).color(p.text));
+                let ok = |good: bool| if good { p.ok } else { p.bad };
+                let row = |ui: &mut egui::Ui, k: &str, v: String, c: Color32, hint: &str| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(k).size(12.5).color(p.text2)).on_hover_text(hint);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(RichText::new(v).size(12.5).monospace().color(c)); });
+                    });
+                };
+                row(ui, "Rest position X / Y", format!("{:+.3} / {:+.3}", d.mean.0, -d.mean.1), p.text, "Where the stick sits when released (0 = dead centre; + is right / up)");
+                row(ui, "Offset from centre", format!("{:.3} ({:.1}%) · {}", d.offset, d.offset * 100.0, if d.offset < 0.06 { "OK" } else { "DRIFT" }), ok(d.offset < 0.06), "Needs under 0.060 (6%). Games usually ignore up to 5-10% with a deadzone");
+                row(ui, "Jitter (RMS)", format!("{:.3} · {}", d.noise, if d.noise < 0.03 { "OK" } else { "NOISY" }), ok(d.noise < 0.03), "How much the reading shakes while untouched. Needs under 0.030");
+                row(ui, "Biggest jump", format!("{:.3}", d.peak), ok(d.peak < 0.08), "Furthest single reading from the rest position. Spikes point to a worn or dirty potentiometer");
+                row(ui, "Creep over the test", format!("{:.3}", d.creep), ok(d.creep < 0.02), "How far the rest position wandered from the start to the end of the test");
+                row(ui, "Range seen X", format!("{:+.3} … {:+.3}", d.x_range.0, d.x_range.1), p.text2, "Lowest and highest X while untouched");
+                row(ui, "Range seen Y", format!("{:+.3} … {:+.3}", -d.y_range.1, -d.y_range.0), p.text2, "Lowest and highest Y while untouched");
+            }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if app.sticks[i].measuring_since.is_some() { ui.label(RichText::new("Measuring… hands off").color(p.accent)); }
-                else if pill(ui, "Measure drift", Kind::Tinted, p.accent).clicked() { app.sticks[i].measuring_since = Some(std::time::Instant::now()); app.sticks[i].center_samples.clear(); }
-                if pill(ui, "Reset", Kind::Plain, p.text).clicked() { app.sticks[i] = StickTest::default(); app.tests.set(id, Status::Pending); }
+                if app.sticks[i].measuring_since.is_some() {
+                    if pill(ui, "Stop", Kind::Plain, p.bad).clicked() { app.sticks[i].measuring_since = None; app.sticks[i].center_samples.clear(); }
+                }
+                else if pill(ui, &format!("Measure drift ({:.0} s)", app.sticks[i].measure_secs), Kind::Tinted, p.accent).clicked() { app.sticks[i].measuring_since = Some(std::time::Instant::now()); app.sticks[i].center_samples.clear(); }
+                if pill(ui, "Reset", Kind::Plain, p.text).clicked() { let secs = app.sticks[i].measure_secs; app.sticks[i] = StickTest::default(); app.sticks[i].measure_secs = secs; app.tests.set(id, Status::Pending); }
                 if Tab::shown(app.kind).contains(&Tab::Calibrate) && (st.center.map(|(x, y, _)| (x * x + y * y).sqrt() >= 0.06).unwrap_or(false) || st.circularity_error().map(|e| e >= 12.0).unwrap_or(false)) {
                     if pill(ui, "Calibrate…", Kind::Prominent, p.accent).clicked() { app.tab = Tab::Calibrate; }
                 }
@@ -1551,7 +1613,7 @@ fn tab_haptics(app: &mut App, ui: &mut egui::Ui) {
     let p = pal();
     section(ui, "Rumble motors", |ui| {
         note(ui, if app.kind.switch() { "HD Rumble: one linear actuator in each grip, driven here at 160 Hz and 320 Hz together. It works over USB and Bluetooth." }
-            else if app.kind.xbox() { "Left is the heavy motor, right the light one. Windows only passes vibration to the controller while this window is in front." } else { "Classic rumble works over USB and Bluetooth. Left is the strong motor, right the fine one." });
+            else if app.kind.xbox() { "Left is the heavy motor, right the light one. Windows only passes vibration to the controller while this window is in front. Every rumble stops on its own after 5 seconds." } else { "Classic rumble works over USB and Bluetooth. Left is the strong motor, right the fine one." });
         ui.add(egui::Slider::new(&mut app.rumble[0], 0..=255).text("Left"));
         ui.add(egui::Slider::new(&mut app.rumble[1], 0..=255).text("Right"));
         ui.horizontal_wrapped(|ui| {
@@ -1564,7 +1626,7 @@ fn tab_haptics(app: &mut App, ui: &mut egui::Ui) {
         verdict(app, ui, TestId::Rumble);
     });
     section_if(app.kind.xbox(), ui, "Impulse triggers", |ui| {
-        note(ui, "The small motors inside LT and RT. Rest a finger on each trigger: you should feel it buzz on its own.");
+        note(ui, "The small motors inside LT and RT. Rest a finger on each trigger: you should feel it buzz on its own. It stops by itself after 5 seconds.");
         if app.ctrl.is_some() && !app.snap.ext_api {
             warn_note(ui, "Windows is only giving this app the basic XInput view of the controller, which has no trigger motors. Unplug it and plug it back in, then keep this window in front.");
         }
@@ -1711,9 +1773,24 @@ fn meter(ui: &mut egui::Ui, label: &str, v: f32) {
 }
 
 fn audio_errors(app: &mut App, ui: &mut egui::Ui) {
-    if !app.audio_msg.is_empty() { warn_note(ui, &app.audio_msg.clone()); }
     let e = app.audio.stream_error.lock().map(|e| e.clone()).unwrap_or_default();
+    // an error from before the device was found again (Rescan, headset plugged in) is stale: hide it
+    if app.audio_msg.contains("not found") && app.audio.has_output() && app.audio.has_input() { app.audio_msg.clear(); }
+    if !app.audio_msg.is_empty() { warn_note(ui, &app.audio_msg.clone()); }
     if !e.is_empty() { warn_note(ui, &e); }
+    if !app.audio_msg.is_empty() || !e.is_empty() {
+        let p = pal();
+        ui.horizontal(|ui| {
+            if pill(ui, "Copy error", Kind::Plain, p.text).clicked() {
+                let t = [app.audio_msg.clone(), e.clone(), format!("status: {}", app.audio.status)].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join("\n");
+                ui.ctx().copy_text(t);
+            }
+            if pill(ui, "Clear", Kind::Plain, p.text).clicked() {
+                app.audio_msg.clear();
+                if let Ok(mut x) = app.audio.stream_error.lock() { x.clear(); }
+            }
+        });
+    }
 }
 
 /// Smoothed mic meter: the scale starts at the noise gate (-35 dB), so background hiss shows as an empty bar.
@@ -3332,6 +3409,17 @@ fn contact_page(app: &mut App, ui: &mut egui::Ui) {
             });
         });
     });
+}
+
+/// Full-width tinted sidebar button (Change controller / Contact / Reset).
+fn side_button(ui: &mut egui::Ui, rect: Rect, label: &str, id: &str, color: Color32) -> bool {
+    let p = pal();
+    let resp = ui.interact(rect, egui::Id::new(id), egui::Sense::click());
+    let a = if resp.hovered() { if p.dark { 0.38 } else { 0.24 } } else if p.dark { 0.22 } else { 0.12 };
+    ui.painter().rect_filled(rect, CornerRadius::same(10), color.gamma_multiply(a));
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, semibold(14.0), color);
+    if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+    resp.clicked()
 }
 
 /// Small "Contact" text link used in the sidebar and picker footer.

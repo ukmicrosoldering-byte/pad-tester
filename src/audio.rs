@@ -181,6 +181,8 @@ impl Audio {
     }
 
     pub fn refresh(&mut self) {
+        // a rescan starts clean: old errors belonged to the devices that were there before
+        if let Ok(mut e) = self.stream_error.lock() { e.clear(); }
         let _ = self.tx.send(Cmd::Refresh(self.out_override.clone(), self.in_override.clone()));
     }
 
@@ -483,10 +485,14 @@ where T: SizedSample + FromSample<f32> {
             }
             for c in 0..8 { g.levels[c] = g.levels[c] * 0.6 + peak[c] * 0.4; }
         },
-        move |e| { if let Ok(mut x) = err.lock() { *x = format!("Output stream error: {e}"); } },
+        move |e| { let t = e.to_string(); if is_xrun(&t) { return; } if let Ok(mut x) = err.lock() { *x = format!("Output stream error: {t}"); } },
         None,
     ).map_err(|e| e.to_string())
 }
+
+/// A buffer underrun/overrun ("xrun") is a momentary glitch: Windows hands the app audio a little late or early
+/// (common with Xbox headsets over the wireless adapter). Sound carries on, so it isn't shown as an error.
+fn is_xrun(t: &str) -> bool { let t = t.to_lowercase(); t.contains("underrun") || t.contains("overrun") || t.contains("xrun") || t.contains("glitch") }
 
 fn build_mic_stream<T>(dev: &cpal::Device, config: StreamConfig, mic: Arc<Mutex<MicState>>, err: Arc<Mutex<String>>) -> Result<Stream, String>
 where T: SizedSample, f32: FromSample<T> {
@@ -513,7 +519,7 @@ where T: SizedSample, f32: FromSample<T> {
             let frames = (data.len() / ch.max(1)).max(1) as f32;
             for c in 0..ch { m.peaks[c] = (m.peaks[c] * 0.85).max(peak[c]); m.rms[c] = (sq[c] / frames).sqrt(); }
         },
-        move |e| { if let Ok(mut x) = err.lock() { *x = format!("Microphone stream error: {e}"); } },
+        move |e| { let t = e.to_string(); if is_xrun(&t) { return; } if let Ok(mut x) = err.lock() { *x = format!("Microphone stream error: {t}"); } },
         None,
     ).map_err(|e| e.to_string())
 }

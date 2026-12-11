@@ -1,6 +1,6 @@
 [package]
 name = "pad-tester"
-version = "29.0.0"
+version = "30.0.0"
 edition = "2021"
 description = "Pad Tester: DualSense, DualSense Edge, DualShock 4 and Xbox (Series X|S, One, Elite) and Switch Pro controller tester for Windows and macOS"
 
@@ -9,7 +9,7 @@ name = "PadTester"
 path = "src/main.rs"
 
 [dependencies]
-eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard"] }
 egui_glow = "0.38"
 three-d = { version = "0.19", default-features = false }
 three-d-asset = { version = "0.10", default-features = false, features = ["gltf", "jpeg", "png"] }
@@ -29,7 +29,7 @@ cpal = "0.18"
 hidapi = { version = "2.6", default-features = false, features = ["macos-shared-device"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "clipboard"] }
 hidapi = { version = "2.6", default-features = false, features = ["linux-native-basic-udev"] }
 
 [profile.release]

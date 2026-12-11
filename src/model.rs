@@ -421,7 +421,7 @@ impl Scene3D {
         // stick wells: like the real part, each stick sits on a dark dome (a sphere around the stick's ball joint) that fills
         // the opening in the shell at any tilt, plus the shaft between dome and cap
         // (the Switch Pro stick model has its own skirt dome and its opening is lined with a closed dark well)
-        for (nm, left) in if xbox || self.kind.switch() { &[][..] } else { &[("stick_l", true), ("stick_r", false)][..] } {
+        for (nm, left) in if (xbox && self.kind != PadKind::XboxOne) || self.kind.switch() { &[][..] } else { &[("stick_l", true), ("stick_r", false)][..] } {
             let (nm, left) = (*nm, *left);
             let sb = get(nm);
             let Some(pv) = pivots.get(nm).copied() else { continue };

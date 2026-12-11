@@ -112,10 +112,32 @@ pub struct StickTest {
     pub rest_since: Option<Instant>,
     pub raw_min: (f32, f32),
     pub raw_max: (f32, f32),
+    /// "Measure drift" length in seconds (5 / 10 / 15 / 30)
+    pub measure_secs: f32,
+    /// detailed result of the last timed drift measurement
+    pub drift: Option<DriftReport>,
+}
+
+/// A timed hands-off drift measurement (stick units: -1..1 on each axis).
+#[derive(Clone, Debug)]
+pub struct DriftReport {
+    pub secs: f32,
+    pub samples: usize,
+    pub mean: (f32, f32),
+    /// distance of the average rest position from dead centre
+    pub offset: f32,
+    /// RMS jitter around the average
+    pub noise: f32,
+    /// furthest single reading from the average
+    pub peak: f32,
+    /// how far the average moved from the first second to the last (slow creep)
+    pub creep: f32,
+    pub x_range: (f32, f32),
+    pub y_range: (f32, f32),
 }
 
 impl Default for StickTest {
-    fn default() -> Self { Self { buckets: [0.0; 72], trace: VecDeque::new(), center_samples: vec![], measuring_since: None, center: None, rest: vec![], rest_since: None, raw_min: (0.0, 0.0), raw_max: (0.0, 0.0) } }
+    fn default() -> Self { Self { buckets: [0.0; 72], trace: VecDeque::new(), center_samples: vec![], measuring_since: None, center: None, rest: vec![], rest_since: None, raw_min: (0.0, 0.0), raw_max: (0.0, 0.0), measure_secs: 5.0, drift: None } }
 }
 
 impl StickTest {
@@ -147,11 +169,21 @@ impl StickTest {
         while self.trace.len() > 400 { self.trace.pop_front(); }
         if let Some(t0) = self.measuring_since {
             self.center_samples.push((x, y));
-            if t0.elapsed() > Duration::from_millis(1500) {
-                let n = self.center_samples.len().max(1) as f32;
-                let mx = self.center_samples.iter().map(|p| p.0).sum::<f32>() / n;
-                let my = self.center_samples.iter().map(|p| p.1).sum::<f32>() / n;
-                let noise = self.center_samples.iter().map(|p| (p.0 - mx).powi(2) + (p.1 - my).powi(2)).sum::<f32>(); let noise = (noise / n).sqrt(); // RMS
+            if t0.elapsed().as_secs_f32() > self.measure_secs.max(1.0) {
+                let v = &self.center_samples;
+                let n = v.len().max(1) as f32;
+                let mx = v.iter().map(|p| p.0).sum::<f32>() / n;
+                let my = v.iter().map(|p| p.1).sum::<f32>() / n;
+                let noise = v.iter().map(|p| (p.0 - mx).powi(2) + (p.1 - my).powi(2)).sum::<f32>(); let noise = (noise / n).sqrt(); // RMS
+                let peak = v.iter().map(|p| ((p.0 - mx).powi(2) + (p.1 - my).powi(2)).sqrt()).fold(0.0, f32::max);
+                // creep: mean of the first fifth against the last fifth of the window
+                let k = (v.len() / 5).max(1);
+                let avg = |s: &[(f32, f32)]| { let m = s.len().max(1) as f32; (s.iter().map(|p| p.0).sum::<f32>() / m, s.iter().map(|p| p.1).sum::<f32>() / m) };
+                let (a, b) = (avg(&v[..k.min(v.len())]), avg(&v[v.len().saturating_sub(k)..]));
+                let creep = ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt();
+                let rng = |f: fn(&(f32, f32)) -> f32| (v.iter().map(f).fold(f32::MAX, f32::min), v.iter().map(f).fold(f32::MIN, f32::max));
+                self.drift = Some(DriftReport { secs: self.measure_secs, samples: v.len(), mean: (mx, my), offset: (mx * mx + my * my).sqrt(), noise, peak, creep,
+                    x_range: rng(|p| p.0), y_range: rng(|p| p.1) });
                 self.center = Some((mx, my, noise));
                 self.measuring_since = None;
                 self.center_samples.clear();
@@ -236,6 +268,8 @@ pub struct App {
     pub impulse: [u8; 2],
     pub pattern: RumblePattern,
     pub pattern_t0: Instant,
+    /// when a manual rumble / impulse slider value started (Xbox auto-stop after 5 s)
+    pub manual_rumble_since: Option<Instant>,
     pub lightbar: [u8; 3],
     pub rainbow: bool,
     pub player_mask: u8,
@@ -252,6 +286,8 @@ pub struct App {
     pub mic_seen: [f32; 4],
     pub invert: [bool; 3],
     pub demo: bool,
+    /// Xbox: headset plugged state last frame (a change re-scans the audio devices)
+    pub last_headset: bool,
     /// one-time Desktop / Start menu shortcut question (Windows)
     pub shortcut_ask: bool,
     pub start: Instant,
@@ -314,10 +350,10 @@ impl App {
             trig_min: [255; 2], trig_max: [0; 2], trig_digital: [false; 2],
             trig_effect: [TriggerEffect::Off; 2], trig_params: [[3, 6, 30], [3, 6, 30]], trig_mode: [0; 2],
             touch: TouchTest::default(), hist: VecDeque::new(), gyro_peak: [0.0; 3], accel_rest_ok: false, gyro_dir: [[false; 2]; 3], accel_face: [false; 6], mic_solo: [false; 2], hs_floor: 1.0, hs_peak: 0.0, trig_fb_seen: [false; 2], trig_fb_idle: [0; 2], hs_frames: 0, hs_since: None, hs_samples: vec![],
-            rumble: [0; 2], impulse: [0; 2], pattern: RumblePattern::None, pattern_t0: Instant::now(),
+            rumble: [0; 2], impulse: [0; 2], pattern: RumblePattern::None, pattern_t0: Instant::now(), manual_rumble_since: None,
             lightbar: [0, 60, 255], rainbow: false, player_mask: 0b00100, led_bright: 0, mute_mode: 0, home_light: 0, led_sequence: false,
             audio: audio::Audio::new(), audio_msg: String::new(), mic_source: 1, route: 3, volumes: [0x7c, 0x64, 0x40],
-            mic_seen: [0.0; 4], invert: [false; 3], demo, shortcut_ask: (!demo && screenshot.is_none() && shortcut::startup() == shortcut::State::Ask) || std::env::var("PADTESTER_SHORTCUT").is_ok(), start: Instant::now(), screenshot, report_msg: String::new(),
+            mic_seen: [0.0; 4], invert: [false; 3], demo, last_headset: false, shortcut_ask: (!demo && screenshot.is_none() && shortcut::startup() == shortcut::State::Ask) || std::env::var("PADTESTER_SHORTCUT").is_ok(), start: Instant::now(), screenshot, report_msg: String::new(),
             last_out: OutState::default(),
             theme_pref: 0, applied_dark: None, wizard: None, stick_view: 1, cal: CalState::default(), last_tab: if std::env::var("PADTESTER_AUTOCAM").is_ok() { Tab::Overview } else { tab },
             wiz_btns: vec![], stress: None, kind: dualsense::PadKind::DualSense, coming_soon: None, contact: contact::ContactForm::new(), contact_back: Screen::Select, pad_tex: vec![], logo_tex: vec![],
@@ -635,7 +671,14 @@ impl App {
             RumblePattern::None => self.impulse,
             _ => [0, 0],
         };
-        if self.pattern != RumblePattern::None && pt > 6.0 { self.pattern = RumblePattern::None; self.rumble = [0, 0]; self.impulse = [0, 0]; }
+        let limit = if self.kind.xbox() { 5.0 } else { 6.0 };
+        if self.pattern != RumblePattern::None && pt > limit { self.pattern = RumblePattern::None; self.rumble = [0, 0]; self.impulse = [0, 0]; }
+        // Xbox: manual slider rumble also stops on its own after 5 s
+        let manual = self.pattern == RumblePattern::None && (self.rumble != [0, 0] || self.impulse != [0, 0]);
+        if self.kind.xbox() && manual {
+            let since = *self.manual_rumble_since.get_or_insert_with(Instant::now);
+            if since.elapsed().as_secs_f32() > 5.0 { self.rumble = [0, 0]; self.impulse = [0, 0]; self.manual_rumble_since = None; }
+        } else { self.manual_rumble_since = None; }
         let lightbar = if self.rainbow {
             let h = (t * 0.25).fract();
             let c = egui::ecolor::Hsva::new(h, 1.0, 1.0, 1.0).to_srgb();
@@ -955,6 +998,11 @@ impl eframe::App for App {
         self.audio.sync();
         self.poll_connection();
         if let Some(c) = &self.ctrl { self.snap = c.snapshot(); }
+        if self.kind.xbox() && self.ctrl.is_some() && self.snap.headphones != self.last_headset {
+            // Windows adds or removes the headset's sound devices a moment after it is plugged: look again
+            self.last_headset = self.snap.headphones;
+            self.audio.refresh(); self.audio_msg.clear();
+        }
         else if self.demo { self.demo_state(); }
         else { self.snap.connected = false; }
         self.update_tests();
