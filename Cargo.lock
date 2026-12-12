@@ -1902,7 +1902,7 @@ dependencies = [
 
 [[package]]
 name = "pad-tester"
-version = "30.0.0"
+version = "31.0.0"
 dependencies = [
  "cpal",
  "earcutr",

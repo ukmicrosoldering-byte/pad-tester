@@ -1,6 +1,6 @@
 [package]
 name = "pad-tester"
-version = "30.0.0"
+version = "31.0.0"
 edition = "2021"
 description = "Pad Tester: DualSense, DualSense Edge, DualShock 4 and Xbox (Series X|S, One, Elite) and Switch Pro controller tester for Windows and macOS"
 

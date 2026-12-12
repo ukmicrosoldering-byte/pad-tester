@@ -998,13 +998,13 @@ impl eframe::App for App {
         self.audio.sync();
         self.poll_connection();
         if let Some(c) = &self.ctrl { self.snap = c.snapshot(); }
+        else if self.demo { self.demo_state(); }
+        else { self.snap.connected = false; }
         if self.kind.xbox() && self.ctrl.is_some() && self.snap.headphones != self.last_headset {
             // Windows adds or removes the headset's sound devices a moment after it is plugged: look again
             self.last_headset = self.snap.headphones;
             self.audio.refresh(); self.audio_msg.clear();
         }
-        else if self.demo { self.demo_state(); }
-        else { self.snap.connected = false; }
         self.update_tests();
         self.drive_outputs();
         ui::draw(self, ui);
