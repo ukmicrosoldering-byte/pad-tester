@@ -2185,7 +2185,19 @@ fn cal_finish(app: &mut App, kind: &'static str) {
 pub fn cal_save(app: &mut App) -> bool {
     let Some(c) = app.ctrl.as_ref() else { return false };
     let mut log = std::mem::take(&mut app.cal.log);
-    let r = calib::nvs_lock(c, &mut log).and_then(|_| calib::nvs_status(c, &mut log));
+    // the controller takes a moment to commit the lock: an immediate status read still says "unlocked"
+    // (that's why the old Save reported a failure, then "Saved" on unplug). Poll for up to ~2 s, re-sending the lock once.
+    let r = (|| {
+        calib::nvs_lock(c, &mut log)?;
+        let mut st = calib::Nvs::Unlocked;
+        for i in 0..12 {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            st = calib::nvs_status(c, &mut log)?;
+            if st != calib::Nvs::Unlocked { break; }
+            if i == 5 { calib::nvs_lock(c, &mut log)?; }
+        }
+        Ok::<_, String>(st)
+    })();
     app.cal.log = log;
     match r {
         Ok(st @ (calib::Nvs::Locked | calib::Nvs::Unknown(_))) => {

@@ -14,6 +14,8 @@ mod orientation;
 mod tests;
 mod ui;
 mod xbox;
+#[cfg(windows)]
+mod winclip;
 mod shortcut;
 mod switchpro;
 mod contact;
@@ -965,6 +967,13 @@ impl App {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // Windows: Ctrl+V with no paste from egui's clipboard -> read the Win32 clipboard ourselves
+        #[cfg(windows)]
+        {
+            let ctrl_v = raw.events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::V, pressed: true, modifiers, .. } if modifiers.command));
+            let pasted = raw.events.iter().any(|e| matches!(e, egui::Event::Paste(_)));
+            if ctrl_v && !pasted { if let Some(t) = winclip::get_text() { if !t.is_empty() { raw.events.push(egui::Event::Paste(t)); } } }
+        }
         let Some(st) = self.stress.as_mut() else { return };
         // cycle 1: Pass every step; 2: Fail; 3: Skip; 4: mixed. Fast: a click every 4 frames.
         let phase = st.frame % 4;
@@ -1008,6 +1017,12 @@ impl eframe::App for App {
         self.update_tests();
         self.drive_outputs();
         ui::draw(self, ui);
+        // Windows: also put anything copied this frame (Copy buttons, Ctrl+C on selected text) on the Win32 clipboard
+        #[cfg(windows)]
+        {
+            let copied: Vec<String> = ctx.output(|o| o.commands.iter().filter_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None }).collect());
+            if let Some(t) = copied.last() { winclip::set_text(t); }
+        }
         if self.cal.unsaved && self.tab != Tab::Calibrate { ui::cal_autosave(self); }
         ctx.request_repaint_after(Duration::from_millis(8));
 

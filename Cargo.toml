@@ -20,7 +20,7 @@ serde_json = "1"
 [target.'cfg(windows)'.dependencies]
 rfd = { version = "0.18", default-features = false }
 cpal = "0.18"
-windows = { version = "0.62", features = ["Gaming_Input", "Foundation", "Foundation_Collections", "Devices_Power", "System_Power", "Win32_System_LibraryLoader", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Gaming_Input", "Foundation", "Foundation_Collections", "Devices_Power", "System_Power", "Win32_System_LibraryLoader", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_DataExchange", "Win32_System_Memory"] }
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
