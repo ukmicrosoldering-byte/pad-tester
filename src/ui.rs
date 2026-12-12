@@ -2162,6 +2162,8 @@ fn cal_snapshot_before(app: &mut App) {
         let s = &app.sticks[i];
         app.cal.before[i] = (s.circularity_error(), s.center.map(|(x, y, _)| (x * x + y * y).sqrt()));
     }
+    app.cal.before_sticks = app.sticks.to_vec();
+    app.cal.cmp = [false; 2];
 }
 
 fn cal_finish(app: &mut App, kind: &'static str) {
@@ -2184,6 +2186,7 @@ fn cal_finish(app: &mut App, kind: &'static str) {
 /// Lock the controller's storage after a permanent calibration, then read the lock state back.
 pub fn cal_save(app: &mut App) -> bool {
     let Some(c) = app.ctrl.as_ref() else { return false };
+    if !c.is_alive() { return false; }
     let mut log = std::mem::take(&mut app.cal.log);
     // the controller takes a moment to commit the lock: an immediate status read still says "unlocked"
     // (that's why the old Save reported a failure, then "Saved" on unplug). Poll for up to ~2 s, re-sending the lock once.
@@ -2429,10 +2432,42 @@ fn cal_visual(app: &mut App, ui: &mut egui::Ui) {
     ui.label(RichText::new(title).font(semibold(20.0)).color(p.text));
     ui.label(RichText::new(sub).color(p.text2));
     ui.add_space(8.0);
+    // before/after compare: Left or Right turns both boxes into that stick's before and after
+    let can_cmp = step == CalStep::Idle && app.cal.ok && app.cal.before_sticks.len() == 2;
+    if !can_cmp { app.cal.cmp = [false; 2]; }
+    if can_cmp {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Before / after:").color(p.text2));
+            for (k, n) in [(0usize, "Left stick"), (1, "Right stick")] {
+                if choice(ui, n, p.accent, app.cal.cmp[k]).clicked() { let on = !app.cal.cmp[k]; app.cal.cmp = [false; 2]; app.cal.cmp[k] = on; }
+            }
+        });
+        let showing = app.cal.cmp.iter().position(|&b| b);
+        ui.label(RichText::new(match showing {
+            Some(0) => "Showing the left stick: before calibration (left box) and after (right box). Turn both off to see live.",
+            Some(_) => "Showing the right stick: before calibration (left box) and after (right box). Turn both off to see live.",
+            None => "Live view. Press Left stick or Right stick to compare before and after; turn both off to see live.",
+        }).size(12.5).color(if showing.is_some() { p.accent } else { p.text2 }));
+        ui.add_space(6.0);
+    }
+    let cmp = app.cal.cmp.iter().position(|&b| b);
     let size = ((ui.available_width() - 16.0) / 2.0).min(360.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 16.0;
         for i in 0..2 {
+            if let Some(k) = cmp {
+                // box 0 = before, box 1 = after (live readings of the same stick)
+                let side = if k == 0 { "LEFT" } else { "RIGHT" };
+                let st = if i == 0 { &app.cal.before_sticks[k] } else { &app.sticks[k] };
+                let (cur, raw) = if i == 0 { ((0.0, 0.0), (128u8, 128u8)) } else { (app.snap.stick(k == 0), if k == 0 { (app.snap.lx, app.snap.ly) } else { (app.snap.rx, app.snap.ry) }) };
+                let circ = st.circularity_error().map(|c| format!("{c:.1}%")).unwrap_or("-".into());
+                let drift = st.center.map(|(x, y, _)| format!("{:.3}", (x * x + y * y).sqrt())).unwrap_or("-".into());
+                let title = format!("{side} · {} · circ {circ} · drift {drift}", if i == 0 { "BEFORE" } else { "AFTER" });
+                let (r, _) = ui.allocate_exact_size(Vec2::new(size, size + 22.0), egui::Sense::hover());
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                stick_canvas(&mut child, st, cur, raw, false, 1, size, &title);
+                continue;
+            }
             let cur = app.snap.stick(i == 0);
             let raw = if i == 0 { (app.snap.lx, app.snap.ly) } else { (app.snap.rx, app.snap.ry) };
             let view = match step { CalStep::Range | CalStep::Idle => 1, _ => 0 };
@@ -2481,7 +2516,7 @@ fn cal_visual(app: &mut App, ui: &mut egui::Ui) {
         }
     });
     if step == CalStep::Idle && !app.cal.msg.is_empty() && app.cal.ok {
-        note(ui, "Compare: the Result card on the left shows circularity and drift before and after.");
+        note(ui, "Compare: press Left stick or Right stick above the boxes to see that stick before and after calibration. The Result card on the left lists the numbers.");
     }
 }
 

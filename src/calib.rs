@@ -96,9 +96,11 @@ pub fn nvs_status(c: &Controller, log: &mut Vec<String>) -> Result<Nvs, String> 
     log.push(format!("0x80 [3,3] -> 0x81 {}", hex(&r)));
     if r.len() < 5 { return Err("short NVS status reply".into()); }
     let v = u32::from_be_bytes([r[1], r[2], r[3], r[4]]);
+    // values as used by the open-source DualShock Calibration tools (dualshock-tools):
+    // 0x03030201 locked (normal), 0x03030200 unlocked (permanent writes open), 0x15010100 saved, waiting for a restart
     Ok(match v {
-        0x1501_0100 => Nvs::Locked,
-        0x0303_0201 | 0x1501_0000 => Nvs::Unlocked,
+        0x0303_0201 | 0x1501_0100 => Nvs::Locked,
+        0x0303_0200 => Nvs::Unlocked,
         x => Nvs::Unknown(x),
     })
 }

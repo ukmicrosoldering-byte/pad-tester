@@ -96,10 +96,14 @@ pub struct CalState {
     pub done_kind: &'static str,
     /// when the last sample was taken (brief on-screen confirmation)
     pub flash: Option<Instant>,
+    /// stick measurements taken just before the last calibration (for the before/after view)
+    pub before_sticks: Vec<StickTest>,
+    /// Calibrate page: show before/after for the left [0] or right [1] stick instead of the live view
+    pub cmp: [bool; 2],
 }
 
 impl Default for CalState {
-    fn default() -> Self { Self { step: CalStep::Idle, four_step: false, permanent: true, confirm_permanent: false, unsaved: false, log: vec![], msg: String::new(), ok: false, before: [(None, None); 2], nvs: String::new(), done_kind: "", flash: None } }
+    fn default() -> Self { Self { step: CalStep::Idle, four_step: false, permanent: true, confirm_permanent: false, unsaved: false, log: vec![], msg: String::new(), ok: false, before: [(None, None); 2], nvs: String::new(), done_kind: "", flash: None, before_sticks: vec![], cmp: [false; 2] } }
 }
 
 #[derive(Clone)]
@@ -387,6 +391,7 @@ impl App {
         if let Ok(v) = std::env::var("PADTESTER_SCREEN") { a.screen = if v == "splash" { Screen::Splash(Instant::now()) } else if v == "contact" { Screen::Contact } else { Screen::Select };
             if let Ok(k) = std::env::var("PADTESTER_CONTACT") { a.contact.kind = k.parse().unwrap_or(0).min(2); }
             if std::env::var("PADTESTER_CONTACT_FILL").is_ok() { a.contact.body = "Right stick reads 3% off centre after reconnecting over Bluetooth.".into(); a.contact.model = "8BitDo Ultimate".into(); a.contact.link = "https://example.com/model.zip".into(); a.contact.rights = true; a.contact.title = "Stick offset after reconnect".into(); } }
+        if std::env::var("PADTESTER_CALCMP").is_ok() { a.cal.ok = true; a.cal.msg = "Centre calibration done (screenshot test)".into(); a.cal.before_sticks = a.sticks.to_vec(); a.cal.cmp = [true, false]; }
         if let Ok(v) = std::env::var("PADTESTER_STICKVIEW") { a.stick_view = v.parse().unwrap_or(1); }
         if let Ok(v) = std::env::var("PADTESTER_WIZARD") {
             let step: usize = v.parse().unwrap_or(0);
@@ -409,6 +414,12 @@ impl App {
     fn poll_connection(&mut self) {
         if let Some(c) = &self.ctrl {
             if !c.is_alive() {
+                // unplugged before Save: nothing was confirmed, so never show "Saved"
+                if self.cal.unsaved {
+                    self.cal.ok = false;
+                    self.cal.msg = "The controller was unplugged before Save, so the calibration wasn't confirmed as saved. Plug it back in, check the sticks, and calibrate again if needed.".into();
+                    self.cal.nvs.clear();
+                }
                 self.ctrl = None; self.cal.unsaved = false;
                 self.conn_msg = "Controller disconnected. Waiting for it to come back...".into();
             }
@@ -463,6 +474,8 @@ impl App {
                             c.flush();
                             self.ctrl = Some(c);
                             self.audio.refresh();
+                            // a fresh connection starts the Calibrate page clean (no stale "Save failed" from before)
+                            if self.cal.step == CalStep::Idle && !self.cal.unsaved { let perm = self.cal.permanent; self.cal = CalState::default(); self.cal.permanent = perm; }
                         }
                         Err(e) => self.conn_msg = e,
                     }
@@ -1024,6 +1037,8 @@ impl eframe::App for App {
             if let Some(t) = copied.last() { winclip::set_text(t); }
         }
         if self.cal.unsaved && self.tab != Tab::Calibrate { ui::cal_autosave(self); }
+        // the before/after view resets whenever you leave the Calibrate page
+        if self.tab != Tab::Calibrate || self.screen != Screen::Tester { self.cal.cmp = [false; 2]; }
         ctx.request_repaint_after(Duration::from_millis(8));
 
         self.screenshot_tick(&ctx);
