@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ukmicrosoldering-byte/pad-tester/releases/latest"><b>⬇ Download the latest version</b></a> ·
+  <a href="https://github.com/ukmicrosoldering-byte/pad-tester/releases"><b>⬇ Download the latest version</b></a> ·
   <a href="https://ukmicrosoldering.co.uk/?page_id=1125">Website</a> ·
   <a href="https://ukmicrosoldering.co.uk/?page_id=1125#feedback">Report a bug</a> ·
   <a href="#support-the-project">Donate</a>
@@ -49,7 +49,7 @@ Third-party and clone controllers may refuse calibration or report odd values. T
 
 ## Download
 
-Go to **[Releases](https://github.com/ukmicrosoldering-byte/pad-tester/releases/latest)** and pick the file for your computer:
+Go to **[Releases](https://github.com/ukmicrosoldering-byte/pad-tester/releases)** and pick the file for your computer:
 
 | Platform | File | Status |
 |---|---|---|
@@ -73,7 +73,9 @@ Pad Tester is in beta.
   - PlayStation audio needs a USB cable, because Windows doesn't carry the controller's speaker, mics, headphone jack or voice-coil haptics over Bluetooth.
   - A PC can only reach a PS4 controller's headphone jack, so its speaker test may stay silent even on a working pad.
   - Xbox rumble, trigger motors and Elite paddles only run while Pad Tester is the front window.
-  - Xbox controllers and Switch Pro controllers can't be calibrated from a PC. The Sticks page still measures drift and circularity.
+  - Xbox controllers and Switch Pro controllers can't be calibrated from a PC. The Sticks page still measures drift and circularity. Calibrate a Switch Pro controller on a Switch.
+  - PS4 controller calibration is still under investigation.
+  - On a USB cable, Windows can keep the Xbox Share button for Game Bar screenshots, so it may not register. Over Bluetooth it works.
 - **Mac:** no Xbox controllers, and PlayStation audio needs USB. This build hasn't been tested on a real Mac yet.
 - **Linux:** no audio tests yet and no Xbox controllers. This build hasn't been tested with real controllers yet.
 

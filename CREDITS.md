@@ -9,7 +9,7 @@ https://ukmicrosoldering.co.uk/?page_id=1125 or https://github.com/ukmicrosolder
 ## 3D controller models
 
 The MIT licence covers Pad Tester's code. The 3D models below are by other creators and stay under their own licences.
-Each one was rigged for Pad Tester: split into separately moving buttons, sticks and triggers, rescaled and re-materialed.
+Each one was adapted for Pad Tester: split into separately moving buttons, sticks and triggers, and posed and scaled to fit the app.
 The Blender scripts that did this are in `assets/`. The controller pictures in `assets/pads/` are renders of these same models.
 
 | File | Original model | Creator | Licence | Changes made |
@@ -34,7 +34,7 @@ These are fan-made models of Sony, Microsoft and Nintendo controllers, and none 
 Controller protocols were worked out from public, open-source documentation:
 
 - Linux `hid-playstation` and `hid-nintendo` drivers
-- [DS4Windows](https://github.com/Ryochan7/DS4Windows)
+- [DS4Windows](https://github.com/schmaldeo/DS4Windows)
 - [dualshock-tools](https://github.com/dualshock-tools/dualshock-tools.github.io)
 - [dekuNukem/Nintendo_Switch_Reverse_Engineering](https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering)
 - Microsoft's public XInput and Windows.Gaming.Input APIs
