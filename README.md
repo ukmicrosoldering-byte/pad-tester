@@ -108,6 +108,6 @@ Pad Tester is released under the [MIT Licence](LICENSE). You can use, share, cha
 
 > Copyright © 2026 Jamie / Ging (HTT, UK Microsoldering)
 
-If you share or host Pad Tester, please credit **Jamie / Ging at HTT** and link to [the HTT page](https://ukmicrosoldering.co.uk/?page_id=1125) or this repository, so people can find the latest version and the donation links. Third-party parts are listed in [CREDITS.md](CREDITS.md).
+If you share or host Pad Tester, please credit **Jamie / Ging at HTT** and link to [the HTT page](https://ukmicrosoldering.co.uk/?page_id=1125) or this repository, so people can find the latest version and the donation links. The MIT licence covers the code. The 3D controller models are by other creators and keep their own licences: see [CREDITS.md](CREDITS.md) for who made each one.
 
 PlayStation, DualSense and DualShock are trademarks of Sony Interactive Entertainment. Xbox is a trademark of Microsoft. Nintendo Switch is a trademark of Nintendo. Pad Tester is an independent project and isn't affiliated with or endorsed by any of them.

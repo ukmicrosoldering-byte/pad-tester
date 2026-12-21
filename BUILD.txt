@@ -6,7 +6,7 @@ No part of Sony's PS5 software is included: the controller protocol comes from p
 documentation (Linux hid-playstation driver, DS4Windows, dualshock-tools). Xbox controllers are read through
 Microsoft's public Windows APIs (XInput and Windows.Gaming.Input), see src/xbox.rs. The Switch Pro Controller
 is read over HID from the public community notes (dekuNukem Nintendo_Switch_Reverse_Engineering, Linux
-hid-nintendo), see src/switchpro.rs. Its 3D model is the user's own model, cut into parts by
+hid-nintendo), see src/switchpro.rs. Its 3D model started from "Nintendo Switch Pro Controller" by wffefefefesfrte4t4 on Sketchfab (CC BY 4.0, see CREDITS.md), cut into parts by
 assets/rig_switch_pro_blender.py (part masks from assets/switch_pro_masks.py) and finished by
 assets/switch_pro_material.py. Its texture is rebuilt by switch_pro_unwrap_blender.py (fresh UVs),
 switch_pro_bake_ao_blender.py, switch_pro_export_tris_blender.py, switch_pro_raster_uv.py and switch_pro_texture.py
